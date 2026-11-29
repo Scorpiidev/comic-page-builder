@@ -166,3 +166,30 @@ So the hub writes `page.svg` files the M2 importers read unchanged.
 - **Window size isn't remembered** between runs. `saveGeometry()` /
   `restoreGeometry()` in QSettings would do it. `_fit_to_screen` should then
   still run, in case the screen changed since.
+
+# ComicHub.exe on Windows (2026-11-29)
+
+This checks commit dcf693f, which until now had only been built on Linux.
+
+- **The build:** `hub/ComicHub.spec` built as-is with PyInstaller 6, Python
+  3.13.16 and PySide6 6.12, in a clean venv. It took about a minute. The
+  `dist\ComicHub` folder is 100 MB.
+- **The exe:**
+  - `ComicHub.exe` starts without a console window and reopens the last
+    project;
+  - Inky is the icon, and the title bar is pink.
+- **Inside the bundle:** a console build from the same spec (same data
+  files, same excludes) ran the parts that load files or native libraries.
+  All of them passed:
+
+  | Part | Result |
+  |---|---|
+  | `comic_hub/assets` | found |
+  | Icons | they render |
+  | Layout presets | all 36, from `_internal\layouts` |
+  | Image formats | png, jpeg, webp, tiff and svg |
+  | PDF | `QPdfWriter` wrote one with real text, and pypdfium2 counted its page, rendered it to PNG and read the text back |
+  | Font scan | 371 faces, 7 of them installed "for me only" |
+  | Main window | opens |
+
+- **No changes were needed.**
