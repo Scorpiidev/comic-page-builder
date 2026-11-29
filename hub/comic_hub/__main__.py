@@ -20,4 +20,5 @@ def main() -> int:
     return app.exec()
 
 
-sys.exit(main())
+if __name__ == "__main__":  # python -m comic_hub; ComicHub.exe starts from hub/ComicHub.py
+    sys.exit(main())

@@ -1,0 +1,37 @@
+name: ComicHub.exe
+
+# Builds the Windows app on GitHub's Windows machines, so nobody needs a
+# build setup. Download it from the run's "Artifacts" (Actions tab). Pushing
+# a tag like v0.4 also attaches the zip to a GitHub release.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["hub/**", "core/**", "comicpagebuilder/resources/layouts/**", ".github/workflows/build-exe.yml"]
+    tags: ["v*"]
+
+permissions:
+  contents: write  # only used to attach the zip to a release
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest pyinstaller -r hub/requirements.txt
+      - run: python -m pytest -q
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - run: python -m PyInstaller -y hub/ComicHub.spec
+      - run: Compress-Archive -Path dist/ComicHub -DestinationPath ComicHub-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ComicHub-windows
+          path: dist/ComicHub
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ComicHub-windows.zip

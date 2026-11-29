@@ -6,6 +6,20 @@ line and the Photoshop / Illustrator importers use.
 
 ## Start it
 
+**As a program (ComicHub.exe):** no Python needed.
+
+- **Download it:** on GitHub, open the **Actions** tab, then the latest
+  **ComicHub.exe** run, and download **ComicHub-windows** under Artifacts.
+  It's built on a Windows machine every time `hub/` or `core/` changes on
+  main.
+- **Or build it on your PC:** double-click `hub\build_exe.bat`. It makes
+  `dist\ComicHub`.
+
+Either way you get a **folder**. Keep everything in it together, and start
+`ComicHub.exe` inside it. Right-click → Pin to Start / taskbar works. The exe
+isn't signed, so the first time Windows SmartScreen may say "Windows
+protected your PC": click **More info → Run anyway**.
+
 **Windows:** double-click `hub\start_comic_hub.bat`. The first run installs
 PySide6 (the hub's only dependency, free and open source) if it's missing.
 

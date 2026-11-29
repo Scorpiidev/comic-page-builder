@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import random
+import sys
 from dataclasses import replace
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -24,7 +25,12 @@ from cpb_core.project import FOLDERS, STATUSES, Project
 from . import icons, theme
 from .widgets import UnitSpinBox, page_thumbnail
 
-PRESET_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "comicpagebuilder", "resources", "layouts")
+# The 36 layout presets live with the 0.13 plugin. In ComicHub.exe they're
+# packed next to the program instead (PyInstaller unpacks to sys._MEIPASS).
+if getattr(sys, "frozen", False):
+    PRESET_DIR = os.path.join(sys._MEIPASS, "layouts")
+else:
+    PRESET_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "comicpagebuilder", "resources", "layouts")
 MODES = [("auto", "Auto (cut the longer side)"), ("rows", "Rows only"), ("cols", "Columns only"), ("chaos", "Chaos")]
 
 
