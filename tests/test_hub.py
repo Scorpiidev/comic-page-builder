@@ -647,3 +647,15 @@ def test_export_one_pdf_with_exact_boxes(window):
         assert trim[2] - trim[0] == pytest.approx(168 * pt, abs=0.01)
     finally:
         pdf.close()
+
+
+def test_photoshop_script_gets_the_page_path():
+    # Open in Photoshop relies on the importer having exactly one HUB_PAGE line
+    # to fill in; if someone edits it away, the button would open a file picker.
+    from comic_hub import photoshop
+    text = photoshop.script_for(r"C:\comics\Blubb's\pages\005\page_05.svg")
+    assert photoshop.HUB_LINE not in text
+    # Forward slashes, and the apostrophe survives inside the JavaScript string.
+    assert """/comics/Blubb's/pages/005/page_05.svg";""" in text
+    with pytest.raises(ValueError):
+        photoshop.script_for("x.svg", source="no line here")

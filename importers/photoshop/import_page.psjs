@@ -25,6 +25,12 @@
 const { app, core, action, constants } = require("photoshop");
 const { localFileSystem } = require("uxp").storage;
 
+// The hub's Open in Photoshop button runs a copy of this script with the
+// page's path written here, so there's no file picker, and the page's PSD
+// (page_07.psd next to page_07.svg) is opened and updated, or made and saved
+// there. Run by hand from File > Scripts, it stays null.
+const HUB_PAGE = null;
+
 // ---------- reading page.svg (only the hub's own attributes) ----------
 function attrs(tag) {
   const out = {};
@@ -840,12 +846,45 @@ async function addMissingShape(frame, r, style, name, id, where) {
 }
 
 // ---------- main ----------
+// ---------- started from the hub ----------
+const samePath = (a, b) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
+
+// Bring the page's PSD to the front: switch to it if it's open, open it if
+// it's saved. Returns false when there's no PSD yet.
+async function frontPagePsd(psdPath) {
+  for (const d of app.documents) {
+    let path = "";
+    try { path = d.path || ""; } catch (e) { path = ""; } // an unsaved document has no path
+    if (path && samePath(path, psdPath)) { app.activeDocument = d; return true; }
+  }
+  let entry;
+  try { entry = await localFileSystem.getEntryWithUrl("file:" + psdPath); } catch (e) { return false; }
+  await app.open(entry);
+  return true;
+}
+
+// Save a document the hub asked for next to its page, so the next click finds it.
+async function savePagePsd(doc, dir, name) {
+  const folder = await localFileSystem.getEntryWithUrl("file:" + dir);
+  const file = await folder.createFile(name, { overwrite: false });
+  await doc.saveAs.psd(file, {}, false);
+}
+
 async function main() {
-  const file = await localFileSystem.getFileForOpening({ types: ["svg"] });
+  const file = HUB_PAGE ? await localFileSystem.getEntryWithUrl("file:" + HUB_PAGE)
+    : await localFileSystem.getFileForOpening({ types: ["svg"] });
   if (!file) return; // cancelled
   const page = readPage(await file.read());
   page.dir = file.nativePath.replace(/\\/g, "/").replace(/\/[^/]*$/, "");
+  const psdName = file.name.replace(/\.svg$/i, ".psd");
   const message = await core.executeAsModal(async (ctx) => {
+    if (HUB_PAGE && !(await frontPagePsd(page.dir + "/" + psdName))) {
+      // No PSD for this page yet: always a new document, even if another
+      // page's PSD with the same page number is in front.
+      const msg = await buildDocument(page, file.name);
+      await savePagePsd(app.activeDocument, page.dir, psdName);
+      return msg + `\n\nSaved as ${psdName} next to the page.`;
+    }
     const doc = app.documents.length ? app.activeDocument : null;
     const tagged = doc ? await findTagged(doc) : new Map();
     const frames = tagged.get("cpb-frames");

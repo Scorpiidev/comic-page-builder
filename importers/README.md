@@ -14,6 +14,16 @@ PYTHONPATH=core python -m cpb_core build test/page_07.svg --panels 6 --seed 4821
 
 ## Photoshop (2023 or newer, written for 27.4)
 
+**From the hub:** select a page on the Pages board and click **Open in
+Photoshop**. The hub hands Photoshop a copy of this script with the page
+filled in (its `HUB_PAGE` line), so there's no file picker: the first time it
+builds the page and saves it as `page_07.psd` beside `page_07.svg`; after
+that it opens that PSD (or switches to it) and updates it. Photoshop may ask
+once whether to allow the script. Opening page.svg with File → Open instead
+flattens everything, guides included, into one pixel layer.
+
+**By hand:**
+
 1. **File → Scripts → Browse…** and choose `photoshop/import_page.psjs`.
 2. Pick `page_07.svg`.
 

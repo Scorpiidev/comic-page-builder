@@ -353,6 +353,7 @@ class MainWindow(QMainWindow):
                       ("open", "Import drawn pages…", self.import_art, False), None,
                       ("builder", "Open in builder", lambda: self.go("builder"), False),
                       ("balloon", "Balloons", lambda: self.go("balloons"), False),
+                      ("external", "Open in Photoshop", self.open_in_photoshop, False),
                       ("send", "Export", lambda: self.go("exports"), False)],
             "exports": [("send", "Export", self.exports_view.export, True),
                         ("open", "Open exports folder", self.exports_view.open_folder, False)],
@@ -534,6 +535,24 @@ class MainWindow(QMainWindow):
             self.toast("Pages generated", f"{n} page{'s' if n != 1 else ''} added, page_{dlg.made[0].number:02d} to page_{dlg.made[-1].number:02d}.")
             self.go("pages", record=False)
             self.pages_view.set_project(self.project, self.selected)
+
+    def open_in_photoshop(self) -> None:
+        """Hand the selected page to Photoshop's importer (comic_hub/photoshop.py)."""
+        if not self.project or not self.selected:
+            return
+        path = self.project.page_path(self.selected)
+        if not os.path.exists(path):
+            QMessageBox.information(self, "Nothing to open yet", f"page_{self.selected:02d} hasn't been saved yet.")
+            return
+        from . import photoshop
+        try:
+            photoshop.open_in_photoshop(path)
+        except (ValueError, OSError) as e:
+            QMessageBox.warning(self, "Couldn't start Photoshop", str(e)[:1].upper() + str(e)[1:] + ".")
+            return
+        psd = os.path.splitext(os.path.basename(path))[0] + ".psd"
+        self.toast("Sent to Photoshop", f"page_{self.selected:02d} opens as {psd} beside the page. "
+                                        "Photoshop may ask once to allow the script.")
 
     # ---------- builder ----------
     def layout_options(self) -> None:

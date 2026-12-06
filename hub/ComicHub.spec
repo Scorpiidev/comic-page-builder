@@ -12,6 +12,8 @@ a = Analysis(
     datas=[
         (os.path.join(ROOT, "hub", "comic_hub", "assets"), os.path.join("comic_hub", "assets")),
         (os.path.join(ROOT, "comicpagebuilder", "resources", "layouts", "*.json"), "layouts"),
+        # Open in Photoshop hands this script to Photoshop (comic_hub/photoshop.py).
+        (os.path.join(ROOT, "importers", "photoshop", "import_page.psjs"), os.path.join("importers", "photoshop")),
     ],
     # The hub only uses Widgets, Gui, Svg and the PDF writer; leaving the
     # rest out keeps the folder smaller.

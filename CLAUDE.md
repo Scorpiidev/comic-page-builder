@@ -217,6 +217,14 @@ Photoshop, Illustrator and Krita. The plan and every decision live in
   crashes, `toSvg()` changes after a reopen, `kritarunner` can't load
   scripts (tests ran in the real window via a temporary plugin). Details in
   `importers/M2_RESULTS.md`.
+  - **Open in Photoshop (2026-12-06):** a Pages board button
+    (`hub/comic_hub/photoshop.py`) writes a copy of `import_page.psjs` with
+    its `HUB_PAGE` line set to the page and runs `Photoshop.exe script`
+    (found from the .psjs file association, else Program Files). The script
+    then opens/updates `page_NN.psd` beside the page, or builds and saves
+    it. Why: File → Open of page.svg rasterizes frames and guides into one
+    layer. First click checked in Photoshop 27.4 (PSD saved, vector frames);
+    the second click (switch to the open PSD and update) wasn't watched.
   - Next: Ivón paints a real page through the Krita importer; tries the
     Script screen on a real script; M4's test print when she has a printer.
 
