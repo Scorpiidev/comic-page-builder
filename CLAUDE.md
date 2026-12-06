@@ -223,8 +223,10 @@ Photoshop, Illustrator and Krita. The plan and every decision live in
     (found from the .psjs file association, else Program Files). The script
     then opens/updates `page_NN.psd` beside the page, or builds and saves
     it. Why: File → Open of page.svg rasterizes frames and guides into one
-    layer. First click checked in Photoshop 27.4 (PSD saved, vector frames);
-    the second click (switch to the open PSD and update) wasn't watched.
+    layer. Checked by Ivón in Photoshop 27.4: the first click builds and
+    saves the PSD, the second switches to it and reports it up to date with
+    her sketch untouched. (UXP's showAlert always draws a red ✕ icon, even
+    for good news.)
   - Next: Ivón paints a real page through the Krita importer; tries the
     Script screen on a real script; M4's test print when she has a printer.
 
