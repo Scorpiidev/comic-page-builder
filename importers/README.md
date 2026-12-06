@@ -87,6 +87,58 @@ script asks first if there are unsaved changes.
 As in Photoshop, it only updates a document it made for the same page number,
 and it refuses a page whose size changed.
 
+## Krita (tested with 5.4.0-prealpha)
+
+A Python plugin in `importers/krita/`. It sits beside the 0.13 Comic Page
+Builder plugin rather than replacing it, so the old one keeps working.
+
+**Install:** close Krita, double-click `importers\krita\install_krita_plugin.bat`,
+then (first time only) Settings → Configure Krita → Python Plugin Manager →
+tick **Comic Hub Import** and restart Krita. Run the .bat again after pulling
+a new version.
+
+**Import:** Tools → Scripts → **Import comic page (Comic Hub)…**, pick a
+`page_NN.svg`. You get a new document at the page's size and dpi:
+
+```
+Guides                 trim, safe area, crop marks (locked; hide before exporting)
+Letters                the balloons, as vector shapes with real text
+Comic Frames
+  Frame N              colour-labelled
+    Borders            clone of Panel N, multiply (locked)
+    Ink, Color, Sketch paint layers, clipped to the Mask (inherit alpha)
+    Mask               the panel filled white
+  Inset gap K          paper ring around an inset, under its frames
+Panels ▸ Panel N       the hub's outlines (the Borders clones follow them)
+Art                    drawn pages only: file layer linked to page_NN_art.*
+Paper                  locked
+```
+
+It's the 0.13 frame structure, so painting works the way it did. The
+document is named `page_NN.kra` next to the page; Ctrl+S saves it there. If
+that .kra already exists, the importer offers to open and update it instead
+of making a second one.
+
+### Updating a page you've already painted
+
+Change the page in the hub, then in Krita, with the page open: Tools →
+Scripts → **Update page from Comic Hub**. The document remembers its
+page.svg (in a document annotation saved inside the .kra).
+
+- Only what changed is rebuilt: a reshaped panel gets a new Panel N, Mask
+  and Borders. **Sketch, Color and Ink are never touched**, so your paint is
+  clipped to the new shape.
+- A panel that left the page keeps its frame, hidden and named
+  "Frame N (not on the page)". It comes back if the panel does.
+- Letters you moved or retyped in Krita are kept, hidden, as
+  "Letters (edited in Krita, before update)" next to the hub's new ones.
+- A page whose size changed is refused: that needs a new import.
+- Krita's Undo can take several steps for one update, so save first.
+
+Panels are matched by number. If the hub renumbers them (say you delete
+panel 2), Frame 3's paint now sits in what used to be panel 4's shape: move
+it, or keep panel numbers stable while you're painting.
+
 ## Clip Studio Paint (tested with EX)
 
 CSP has no scripting, so a page arrives in two steps:

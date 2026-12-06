@@ -592,7 +592,7 @@ The earlier rounded "cute" token set is kept below for reference only.
 | M3 ✅ | Hub app shell in pink Aero: projects (wizard + settings), pages (add + batch), page builder | build a page from the UI (done 2026-11-18: `hub/`, `core/cpb_core/project.py`; 101 tests incl. headless hub tests) |
 | M4 🟡 | Lettering advisor + calibration sheet | test print done, presets saved (built 2026-11-19: `core/cpb_core/lettering/`, the hub's Lettering screen and calibration PDF; 131 tests. Waiting on the real test print) |
 | M5 🚧 | Balloons with separate body/tail editing, on generated and imported pages | five kinds, text fitting, editable again later, image/PDF import |
-| M6 | Krita importer port | parity with 0.13 |
+| M6 🟡 | Krita importer port | parity with 0.13 (built 2026-12-06: `importers/krita/`, the 0.13 frame structure built from page.svg, plus Update page from Comic Hub; tested in Krita 5.4.0-prealpha, see `importers/M2_RESULTS.md`. Waiting on Ivón painting a real page in it) |
 | M7 | Pages board statuses, script link (started 2026-11-26: `cpb_core/script/` reads scripts in the usual layouts and makes each page's balloons; hub Script screen with a "Who's talking?" checklist) | a whole chapter runs through the hub |
 
 The 0.13 Krita plugin in `comicpagebuilder/` keeps working until M6 ports it

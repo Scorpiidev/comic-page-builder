@@ -197,8 +197,19 @@ Photoshop, Illustrator and Krita. The plan and every decision live in
     screen's own painting code. PDF text is outlines. Qt rounds PDF pages to
     whole points (168 mm became 167.9), so pypdfium2 rewrites the boxes and
     adds a TrimBox.
-  - Next: Ivón tries the Script screen on a real script of hers; then M4's
-    test print (Ivón has no printer right now) and M6 (Krita).
+- **M6 built 2026-12-06** (local session): `importers/krita/` is a new
+  plugin, **Comic Hub Import**, beside the 0.13 one (left untouched).
+  Tools → Scripts → Import comic page (Comic Hub)… builds the 0.13 frame
+  stack (Frame N: Mask, Sketch/Color/Ink with inherit alpha, Borders clone)
+  from page.svg, plus Paper, Art, inset gaps, Letters and Guides. **Update
+  page from Comic Hub** rebuilds only what changed and never touches paint
+  layers; the doc remembers its page in a "comichub" annotation. Installed
+  and enabled on this PC. Krita 5.4 pre-alpha quirks: `Shape.remove()`
+  crashes, `toSvg()` changes after a reopen, `kritarunner` can't load
+  scripts (tests ran in the real window via a temporary plugin). Details in
+  `importers/M2_RESULTS.md`.
+  - Next: Ivón paints a real page through the Krita importer; tries the
+    Script screen on a real script; M4's test print when she has a printer.
 
 The previous work was done in a cloud session that can't reach this PC's
 apps. That's why you're here.

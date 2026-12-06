@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=Krita/PythonPlugin
+X-KDE-Library=comichub_import
+X-Python-2-Compatible=false
+Name=Comic Hub Import
+Comment=Import pages from the Comic Hub (page_NN.svg) as frames with Mask, Sketch, Color, Ink and Borders, and update them later

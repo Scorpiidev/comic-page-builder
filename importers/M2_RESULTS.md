@@ -535,6 +535,53 @@ into the *same* file name isn't noticed by Photoshop (its copy is embedded).
 Illustrator's link picks it up by itself. The hub doesn't replace art yet, so
 this can wait.
 
+## M6: Krita importer (2026-12-06)
+
+Tested in Krita 5.4.0-prealpha (git 79e4411, Python 3.13) on this PC.
+`kritarunner` can't load scripts on this build ("Could not find platform
+independent libraries", and with PYTHONHOME set the module is never
+imported), so the tests ran inside the real Krita window: a temporary plugin
+ran a test script once the window was up, saved .kra and PNG files, and was
+deleted afterwards. Then the menu items were tried by hand.
+
+**What works:**
+
+- A vector layer fed an SVG with `width="…mm"` and a mm viewBox lands at
+  print size: the exported PNG is the page's pixel size and panels, guides
+  and balloons sit where the hub draws them.
+- Hand-cut page with an inset (4 panels): Paper, Panels ▸ Panel N, Comic
+  Frames ▸ Frame N (Mask, Sketch/Color/Ink with inherit alpha, Borders clone
+  in multiply), Inset gap 1 under the inset's frame, Letters, Guides. The
+  render matches the hub; balloons come in as Krita text in Comic Sans with
+  the hub's line breaks (Krita reads tspan x/y, unlike Qt's QSvgRenderer).
+- Drawn page: Art file layer moved to the art's rectangle (35, 35 px = 3 mm
+  at 300 dpi) and locked.
+- The annotation survives save and reopen, and so do the layers' unique ids.
+- Update after sliding a cut and dropping a balloon: "reshaped panels 1, 2,
+  4; letters updated". A red block painted on Frame 1's Ink stayed and was
+  clipped to the new shape. A second update: nothing to do.
+- A balloon moved in Krita → the old Letters layer is kept, hidden. Untouched
+  letters are simply replaced.
+- Removing the inset hid the frame that left the page; adding it back showed
+  it again.
+- Tools → Scripts → Import comic page (Comic Hub)… and Update page from
+  Comic Hub, with the confirmation for unsaved documents.
+
+**Gotchas found:**
+
+- `Shape.remove()` crashes this Krita build (access violation). The importer
+  never edits shapes: it builds a new layer and removes the old one, which is
+  fine.
+- `Node.toSvg()` changes after a save and reopen, so it can't tell whether
+  letters were edited. The importer compares each shape's kind and bounding
+  box instead.
+- `addChildNode(node, None)` puts the node on top; there's no "below", so
+  `put_below()` uses the node under the target (or `setChildNodes`).
+
+**Not done yet:** batch import into .kra files, Krita's own guides instead of
+a Guides layer, and the 0.13 plugin's own page builder (the hub does that
+now).
+
 ## Files changed
 
 - `importers/photoshop/import_page.psjs`: top-level `await`; Border made
@@ -547,3 +594,5 @@ this can wait.
 - `importers/README.md`: how to bring a page into CSP.
 - `docs/DESIGN.md`: M2 marked done; §6, §8.4 and §15 updated with what the
   test found.
+- `importers/krita/` (M6): the Comic Hub Import plugin and its installer;
+  `tests/test_krita_importer.py` for its pure half.
