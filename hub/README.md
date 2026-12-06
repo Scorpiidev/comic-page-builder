@@ -90,6 +90,21 @@ PYTHONPATH=core:hub python -m comic_hub              # macOS / Linux
 - **Save letters** rewrites only the page's Letters layer: panels you
   reshaped in Illustrator and your own additions stay as they are.
 
+## Script (M7)
+
+- **Open script…** reads a .txt, .md, .docx, .odt or .pdf script and copies
+  it into the project's `script/` folder. **Who's talking?** lists every
+  "Label:" with a first guess; untick stage notes like "Background:".
+- **Script page 1 is:** which project page the script starts on.
+- **Make missing pages** adds a page for every script page that has none,
+  with as many panels as the script asks for, in plain rows you can recut in
+  the Page builder. Pages you already have are never changed.
+- **Make balloons** puts each line in its panel, in reading order. Sound
+  effects are listed for you to letter, not made into balloons.
+- On **Pages**, each page shows its script page (hover for the panel notes),
+  and ⚠ marks a page whose panel count differs from the script's: recut it,
+  or the extra lines share the last panel.
+
 ## Drawn pages (M5)
 
 - **Pages → Import drawn pages…** takes PNG, JPEG, WebP and PDF files. Each

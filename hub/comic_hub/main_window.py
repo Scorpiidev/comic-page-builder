@@ -99,6 +99,7 @@ class MainWindow(QMainWindow):
         self.script_view = ScriptView()
         self.script_view.status_changed.connect(self._update_title)
         self.script_view.applied.connect(self._script_applied)
+        self.script_view.pages_made.connect(self._script_pages_made)
         self.exports_view = ExportsView()
         self.exports_view.status_changed.connect(self._update_title)
         self.exports_view.exported.connect(self._exported)
@@ -360,6 +361,7 @@ class MainWindow(QMainWindow):
             "balloons": [("balloon", "Add balloon", None, True), ("trash", "Delete balloon", self.delete_balloon, False),
                          None, ("check", "Save letters", self.save_letters, True)],
             "script": [("open", "Open script…", self.script_view.choose, False), None,
+                       ("plus", "Make missing pages", self.script_view.make_pages, False),
                        ("balloon", "Make balloons", self.script_view.make, True)],
             "lettering": [("send", "Calibration sheet…", self.calibration, True), None,
                           ("star", "Favourites only", self.favourites_only, False), ("search", "Rescan fonts", self.rescan_fonts, False)],
@@ -594,6 +596,14 @@ class MainWindow(QMainWindow):
             self.selected = first
             self.toast("Balloons made", f"{report.balloons} on {len(report.pages)} page{'s' if len(report.pages) != 1 else ''}. "
                                         f"page_{first:02d} is selected: open Balloons to place them.")
+        self._update_title()
+
+    def _script_pages_made(self, numbers: list) -> None:
+        if numbers:
+            self.selected = numbers[0]
+            self.pages_view.set_project(self.project, self.selected)
+            self.toast("Pages made", f"{len(numbers)} page{'s' if len(numbers) != 1 else ''} from the script, "
+                                     "with its panel counts.")
         self._update_title()
 
     # ---------- balloons ----------

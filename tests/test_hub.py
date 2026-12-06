@@ -590,6 +590,28 @@ def test_script_screen_reads_links_and_makes_balloons(window, app, tmp_path):
     assert v.script is not None and v.path.endswith("my script.txt")
 
 
+def test_script_screen_makes_missing_pages_and_the_board_flags_mismatches(window, app, tmp_path):
+    from cpb_core.script import page_panels
+    src = tmp_path / "chapter.txt"
+    # The project has 4 one-panel pages; the script has 6 pages.
+    src.write_text("".join(f"PAGE {p}\n" + "".join(f"PANEL {i}\nMARA: {p}.{i}\n" for i in range(1, (p % 3) + 2))
+                           for p in range(1, 7)), encoding="utf-8")
+    window.go("script")
+    v = window.script_view
+    assert v.load_file(str(src))
+    assert v.missing_pages() == [5, 6] and v.pages_btn.text() == "Make 2 missing pages"
+    assert "the script has 2 panels, the page has 1" in v.tree.topLevelItem(0).text(1)
+    assert v.make_pages() == [5, 6]
+    assert [page_panels(window.project.load_page(n)) for n in (5, 6)] == [3, 1]
+    assert not v.pages_btn.isEnabled() and window.selected == 5
+    window.go("pages")
+    pv = window.pages_view
+    texts = {pv.lists["thumbs"].item(i).data(256): pv.lists["thumbs"].item(i).text()
+             for i in range(pv.lists["thumbs"].count())}
+    assert texts[1].endswith("⚠") and not texts[6].endswith("⚠") and not texts[5].endswith("⚠")
+    assert pv._mismatch(2) == "the script has 3 panels, the page has 1"
+
+
 # ---------- exports ----------
 def test_export_pngs_at_print_size(window):
     from PySide6.QtGui import QImage

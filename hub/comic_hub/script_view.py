@@ -26,7 +26,8 @@ from PySide6.QtWidgets import (
 )
 
 from cpb_core.project import Project
-from cpb_core.script import SCRIPT_TYPES, Script, apply_script, clean_pdf_text, read_script, script_text
+from cpb_core.script import (LAYOUTS, SCRIPT_TYPES, Script, apply_script, check_page, clean_pdf_text, make_pages,
+                             read_script, script_text)
 
 from .balloons_view import default_font_for, fitted
 
@@ -45,8 +46,40 @@ def read_script_file(path: str) -> Script:
     return read_script(script_text(path))
 
 
+_cache: dict[str, tuple[float, Script]] = {}
+
+
+def linked_script(project: Project | None) -> Script | None:
+    """The project's linked script, read once and kept until the file changes.
+
+    The Pages board asks for it on every click, and a .docx or PDF takes a
+    moment to read, so it's cached by the file's modification time.
+    """
+    link = project.script if project else {}
+    if not link.get("file"):
+        return None
+    path = os.path.join(project.folder, *link["file"].split("/"))
+    try:
+        stamp = os.path.getmtime(path)
+        cached = _cache.get(path)
+        if cached is None or cached[0] != stamp:
+            _cache[path] = (stamp, read_script_file(path))
+        return _cache[path][1]
+    except (ValueError, OSError):
+        return None
+
+
+def script_for_pages(project: Project | None) -> Script | None:
+    """The linked script without the lines of labels you unticked (stage notes)."""
+    script = linked_script(project)
+    if script is None:
+        return None
+    return script.without(set(project.script.get("not_speakers", [])))
+
+
 class ScriptView(QWidget):
     applied = Signal(object)        # a ScriptReport, after balloons were made
+    pages_made = Signal(list)       # page numbers added from the script
     status_changed = Signal()
 
     def __init__(self, parent=None):
@@ -86,15 +119,26 @@ class ScriptView(QWidget):
         wl.addWidget(hint); wl.addWidget(self.speakers)
         pl.addWidget(who)
 
-        make = QGroupBox("Make balloons"); mf = QFormLayout(make)
+        pages = QGroupBox("Pages"); pf = QFormLayout(pages)
         self.first_page = QSpinBox(); self.first_page.setRange(1, 999); self.first_page.setPrefix("page ")
         self.first_page.setToolTip("Which project page the script's page 1 goes on")
+        self.new_layout = QComboBox()
+        for key, label in LAYOUTS.items():
+            self.new_layout.addItem(label, key)
+        self.new_layout.setToolTip("New pages get as many panels as the script asks for. Recut them in the Page builder.")
+        self.pages_btn = QPushButton("Make missing pages")
+        self.pages_btn.setToolTip("Add a page for every script page that has none. Pages you have are never changed.")
+        pf.addRow("Script page 1 is:", self.first_page)
+        pf.addRow("New pages:", self.new_layout)
+        pf.addRow(self.pages_btn)
+        pl.addWidget(pages)
+
+        make = QGroupBox("Make balloons"); mf = QFormLayout(make)
         self.existing = QComboBox()
         self.existing.addItem("Leave them alone", "skip"); self.existing.addItem("Add the new ones", "add")
         self.make_btn = QPushButton("Make balloons"); self.make_btn.setProperty("primary", True)
         self.result = QLabel(); self.result.setObjectName("Hint"); self.result.setWordWrap(True)
         self.result.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        mf.addRow("Script page 1 is:", self.first_page)
         mf.addRow("Pages with balloons:", self.existing)
         mf.addRow(self.make_btn); mf.addRow(self.result)
         pl.addWidget(make)
@@ -103,6 +147,7 @@ class ScriptView(QWidget):
         self.open_btn.clicked.connect(self.choose)
         self.reload_btn.clicked.connect(self.reload)
         self.make_btn.clicked.connect(self.make)
+        self.pages_btn.clicked.connect(self.make_pages)
         self.speakers.itemChanged.connect(self._speaker_toggled)
         self.first_page.valueChanged.connect(self._first_page_changed)
         self._show()
@@ -195,12 +240,13 @@ class ScriptView(QWidget):
         self.project.script["first_page"] = value
         self.project.save()
         self._fill_tree()
+        self._update_pages_btn()
 
     # ---------- showing it ----------
     def _show(self) -> None:
         self._filling = True
         has = self.script is not None
-        for w in (self.reload_btn, self.make_btn, self.speakers, self.first_page, self.existing):
+        for w in (self.reload_btn, self.make_btn, self.speakers, self.first_page, self.existing, self.new_layout):
             w.setEnabled(has)
         self.open_btn.setEnabled(self.project is not None)
         if has:
@@ -223,6 +269,7 @@ class ScriptView(QWidget):
                 self.speakers.addItem(item)
         self._filling = False
         self._fill_tree()
+        self._update_pages_btn()
         self.status_changed.emit()
 
     def _display_names(self) -> dict[str, str]:
@@ -248,10 +295,16 @@ class ScriptView(QWidget):
             target = page.number + offset
             title = f"Page {page.number}" + (f" · {page.title}" if page.title else "")
             where = f"→ page_{target:02d}" if target in have else f"no page_{target:02d} in the project yet"
+            problems = self._problems(page, target) if target in have else []
+            if problems:
+                where += " · " + "; ".join(problems)
             pi = QTreeWidgetItem([title, where])
             f = pi.font(0); f.setBold(True); pi.setFont(0, f)
-            if target not in have:
+            if target not in have or problems:
                 pi.setForeground(1, QBrush(QColor("#b0413e")))
+            if problems:
+                pi.setToolTip(1, "Make balloons puts each line in its panel by number, so recut the page "
+                                 "in the Page builder or the extra lines share the last panel.")
             self.tree.addTopLevelItem(pi)
             for panel in page.panels:
                 desc = panel.description
@@ -272,11 +325,46 @@ class ScriptView(QWidget):
                     ni.addChild(li)
         self.tree.expandAll()
 
+    def _problems(self, script_page, target: int) -> list[str]:
+        try:
+            return check_page(script_page, self.project.load_page(target))
+        except (ValueError, OSError):
+            return []
+
+    def missing_pages(self) -> list[int]:
+        """Script pages (as project page numbers) with no project page yet."""
+        if not (self.project and self.script):
+            return []
+        have = {e.number for e in self.project.pages}
+        offset = self.first_page.value() - 1
+        return [p.number + offset for p in self.script.pages if p.number + offset not in have]
+
+    def _update_pages_btn(self) -> None:
+        n = len(self.missing_pages())
+        self.pages_btn.setEnabled(n > 0)
+        self.pages_btn.setText(f"Make {n} missing page{'s' if n != 1 else ''}" if n else "No pages missing")
+
     def status_text(self) -> str:
         if not self.script:
             return "No script linked · Open script… to read one"
         n = sum(1 for p in self.script.pages for ln in p.lines() if ln.kind != "sfx" and ln.label not in self.not_speakers())
         return f"{len(self.script.pages)} script pages · {n} lines will become balloons"
+
+    # ---------- making pages ----------
+    def make_pages(self) -> list[int]:
+        if not (self.project and self.script):
+            return []
+        made = make_pages(self.project, self.script, first_page=self.first_page.value(),
+                          layout=self.new_layout.currentData())
+        if made.pages:
+            self.result.setText(f"Added {_pages(made.pages)}, with the script's panel counts. "
+                                "Recut them in the Page builder if you like, then Make balloons.")
+        else:
+            self.result.setText("Every script page has a project page already.")
+        self._fill_tree()
+        self._update_pages_btn()
+        self.pages_made.emit(made.pages)
+        return made.pages
 
     # ---------- making balloons ----------
     def make(self) -> None:

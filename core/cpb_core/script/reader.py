@@ -364,6 +364,8 @@ def _bare_label(line: str, known: set[str]) -> Optional[tuple[_Label, str]]:
 # ---------- the reader ----------
 
 # Lines that only say there's nothing to letter, or mark a page turn / an ending.
+# A line that's all one aside in brackets: "(door striking the werewolf)".
+_CUE = re.compile(r"^\([^()]*\)$")
 _MARKER = re.compile(r"^\(*\s*(page\s*turn|end|the end|fin|to be continued|more|"
                      r"no (?:dialogue|dialog|dialoggue|copy|text|balloons?|lettering)|silent(?: panel)?|"
                      r"\(?(?:continued|cont'?d)\)?:?\s*(?:\(\d+\))?)\s*\)*\.?$", re.I)
@@ -412,6 +414,21 @@ def read_script(text: str) -> Script:
             if label and label.key and label.speaker and not _is_stage_words(label.key):
                 (cast if in_front else known).add(label.key)
     known |= cast
+    seen: dict[str, int] = {}
+    for s in lines:
+        seen[s] = seen.get(s, 0) + 1
+
+    def speaker_line(s: str) -> bool:
+        """A name that comes back (SANTINI, line after line), not a one-off sound (KATHOOM).
+
+        Some cues have no sound ("(from the belltower)") and the next line is
+        whoever talks next; a sound is rarely written the same way twice
+        without a "!".
+        """
+        m = _match_label(s, known)
+        if m is None or m[1]:
+            return False
+        return m[0].key in known or (seen.get(s, 0) > 1 and "!" not in s)
 
     script = Script(cast=cast)
     by_number: dict[int, ScriptPage] = {}
@@ -424,6 +441,8 @@ def read_script(text: str) -> Script:
     # Lines before a page's first panel heading go into a stand-in panel 1, which
     # the first real heading then takes over (so it isn't counted twice).
     stand_in: Optional[ScriptPanel] = None
+    # An SFX line just ended at a blank line: a "(cue)" next continues the same SFX block.
+    sfx_block: Optional[_Label] = None
 
     def flush() -> None:
         nonlocal pending
@@ -452,8 +471,8 @@ def read_script(text: str) -> Script:
         return panel
 
     def open_panel(number: int, description: str) -> None:
-        nonlocal panel, stand_in, waiting
-        flush(); waiting = None
+        nonlocal panel, stand_in, waiting, sfx_block
+        flush(); waiting = None; sfx_block = None
         if stand_in is not None and page.panels == [stand_in]:
             panel = stand_in
             panel.number, panel.description = number, description
@@ -512,8 +531,14 @@ def read_script(text: str) -> Script:
             open_panel(number, (m.group(m.re.groups) or "").strip())
             continue
         if not s:
+            if pending is not None and pending[0].kind == "sfx":
+                sfx_block = pending[0]
             flush()
             continue
+        if sfx_block is not None and pending is None and waiting is None and _CUE.match(s):
+            pending = (sfx_block, [s]); sfx_block = None
+            continue
+        sfx_block = None
         if _MARKER.match(s):
             flush(); waiting = None
             continue
@@ -531,6 +556,19 @@ def read_script(text: str) -> Script:
             label, parts = pending
             pending = (_Label(label.speaker, _hints(s), label.note, label.key), parts)
             continue
+        # One "SFX" heading over several "(what happens)" + sound pairs
+        # (Skullkickers #1). The sound is often a word in capitals alone on its
+        # line ("KATHOOM"), which looks just like a speaker's name, so after a
+        # (cue) the next line is its sound; a new (cue) starts the next effect.
+        if pending is not None and pending[0].kind == "sfx":
+            label, parts = pending
+            if _CUE.match(parts[-1]) and not _CUE.match(s) and not speaker_line(s):
+                parts.append(s)
+                continue
+            if _CUE.match(s) and len(parts) > 1:
+                flush()
+                pending = (label, [s])
+                continue
         label_text = _match_label(s, known, bare=not mid_sentence)
         if label_text is not None:
             flush()

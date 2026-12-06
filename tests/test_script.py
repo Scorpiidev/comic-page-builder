@@ -357,3 +357,77 @@ def test_names_inside_capital_letter_description_are_not_labels():
     s = read_script("PAGE 1\nPANEL 1\nNOW WE CHANGE ANGLE SO THAT WE SEE THE CAR, AS\nGORDON STEPS OUT OF IT INTO THE RAIN.\n"
                     "GORDON IS STRUGGLING ALONG BEHIND THE OTHERS NOW.\nGORDON: Wait for me.\n")
     assert _speakers(s) == [("GORDON", "speech", "Wait for me.")]
+
+
+# ---------- script pages ↔ project pages ----------
+def test_rows_layout_has_the_asked_panels_and_can_be_cut():
+    from cpb_core.script import rows_cells, rows_layout
+    for n in range(1, 13):
+        cells = rows_cells(n)
+        assert len(cells) == n
+        assert sum(c.w * c.h for c in cells) == pytest.approx(1.0)
+        assert rows_layout(n)["kind"] == "manual"   # a cut tree, so the knife works on it
+    assert [round(c.w, 3) for c in rows_cells(3)] == [1, 1, 1]
+    assert [round(c.w, 3) for c in rows_cells(5)] == [0.5, 0.5, 0.5, 0.5, 1]
+
+
+def test_make_pages_fills_only_the_gaps_with_the_script_panel_counts(tmp_path):
+    from cpb_core.script import check_page, make_pages, page_panels
+    project = _project(tmp_path, pages=1)
+    text = ("PAGE 1\nPANEL 1\nA: One.\n"
+            "PAGE 2\nPANEL 1\nA: x\nPANEL 2\nPANEL 3\n"
+            "PAGE 3\nPANEL 1\nPANEL 2\nPANEL 3\nPANEL 4\nPANEL 5\n")
+    script = read_script(text)
+    before = open(project.page_path(1), encoding="utf-8").read()
+    made = make_pages(project, script)
+    assert made.pages == [2, 3] and made.existing == [1]
+    assert open(project.page_path(1), encoding="utf-8").read() == before   # never touched
+    assert [page_panels(project.load_page(n)) for n in (2, 3)] == [3, 5]
+    assert check_page(script.page(2), project.load_page(2)) == []
+    # Page 1 is the project's own blank page: 1 panel, and the script agrees.
+    assert check_page(script.page(1), project.load_page(1)) == []
+    # Make it disagree: script page 3 lands on page 1 with an offset.
+    assert check_page(script.page(3), project.load_page(1)) == ["the script has 5 panels, the page has 1"]
+    # Running it again adds nothing; with an offset, the pages go after.
+    assert make_pages(project, script).pages == []
+    assert make_pages(project, script, first_page=3, layout="blank").pages == [4, 5]
+    assert page_panels(project.load_page(5)) == 1
+
+
+def test_a_whole_chapter_pages_then_balloons(tmp_path):
+    from cpb_core.script import make_pages
+    project = create_project(str(tmp_path / "Comic"), "Comic", blank_pages=0)
+    script = read_script("".join(f"PAGE {p}\n" + "".join(f"PANEL {i}\nMARA: Line {p}.{i}\n" for i in range(1, p + 2))
+                                 for p in range(1, 5)))
+    assert make_pages(project, script).pages == [1, 2, 3, 4]
+    report = apply_script(project, script)
+    assert report.pages == [1, 2, 3, 4] and report.balloons == 2 + 3 + 4 + 5 and not report.warnings
+
+
+def test_pdf_line_end_hyphens_come_back():
+    from cpb_core.script import clean_pdf_text
+    # pdfium writes U+FFFE for a hyphen at the end of a line and drops the break.
+    text = "a pint\ufffesized hero\r\nWhat did you\ufffeHUMAN\r\nCheck.\r\n"
+    assert clean_pdf_text(text) == "a pint-sized hero\nWhat did you-\nHUMAN\nCheck.\n"
+
+
+def test_balloon_text_never_breaks_the_svg(tmp_path):
+    from cpb_core.balloons import Balloon
+    project = _project(tmp_path, pages=1)
+    page = project.load_page(1)
+    project.save_balloons(1, [Balloon(1, cx=50, cy=50, rx=20, ry=10, text="bad\ufffe char\x07 here")])
+    saved = read_page(project.page_path(1)).page.balloons   # parses: the file is valid XML
+    assert saved[0].text == "bad char here"
+
+
+def test_one_sfx_heading_over_several_cue_and_sound_pairs():
+    # Skullkickers #1 writes its sound effects this way.
+    script = read_script("PAGE 1\nPANEL 1\nThe door flies.\nSFX\n(door blasting off its hinges)\nKATHOOM\n"
+                         "(door striking the werewolf)\nTHOCK\nHUMAN\nYou call that an ambush?\n")
+    lines = script.pages[0].panels[0].lines
+    assert [(ln.kind, ln.text) for ln in lines] == [
+        ("sfx", "(door blasting off its hinges) KATHOOM"),
+        ("sfx", "(door striking the werewolf) THOCK"),
+        ("speech", "You call that an ambush?"),
+    ]
+    assert set(script.speakers()) == {"human"}

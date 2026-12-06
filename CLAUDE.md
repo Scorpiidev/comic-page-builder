@@ -182,7 +182,16 @@ Photoshop, Illustrator and Krita. The plan and every decision live in
     tail down, skips pages that already have balloons unless told to add.
     SFX are listed, not made into balloons. The script is copied into
     script/ and recopied when the original is newer.
-    Not yet: the M7 pages board / "which pages each scene covers".
+    **Pages from the script (2026-12-06):** `script/pages.py`. The Script
+    screen's **Make missing pages** adds a page for each script page with
+    none, with the script's panel count, as plain rows on a hand-cut page
+    (never random). The Pages board shows each page's script page (panel
+    notes on hover) and marks a page ⚠ when its panel count differs from
+    the script's. Done-when run: Skullkickers #1 (PDF), 22 pages, 125
+    balloons, one PDF export, all from the hub. The run also found PDF
+    line-end hyphens (pdfium's U+FFFE) breaking page.svg, and SFX blocks
+    of several "(cue)" + sound pairs read as speakers; both fixed, checked
+    against all 491 sample scripts.
     **Reader tuned on ~250 published scripts (2026-11-26)** from Ivón's
     E:\comicscripts and E:\Downloaded Comic Scripts: "PAGE ONE PANEL 1",
     "P1/", "1.1", "1)" / "[1]" panels, "PANEL A", balloon numbers ("1 SARA:",

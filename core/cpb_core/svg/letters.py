@@ -53,7 +53,20 @@ def _laid_out(b: Balloon) -> Balloon:
     return fit_balloon(b, approx_measure(b.font.size_pt))
 
 
+def xml_safe(text: str) -> str:
+    """Text without the characters XML 1.0 forbids (control codes, U+FFFE, U+FFFF).
+
+    ElementTree writes them anyway, and then no SVG reader can open the
+    page. Text pasted from PDFs and Word files can carry them.
+    """
+    return "".join(c for c in text if c in "\t\n\r" or "\x20" <= c <= "\ud7ff" or "\ue000" <= c <= "\ufffd"
+                   or c >= "\U00010000")
+
+
 def balloon_element(b: Balloon) -> ET.Element:
+    if xml_safe(b.text) != b.text:
+        b = replace(b, text=xml_safe(b.text),
+                    lines=None if b.lines is None else tuple(xml_safe(line) for line in b.lines))
     b = _laid_out(b)
     bid = f"{PREFIX}{b.number}"
     g = ET.Element(q(SVG, "g"), {"id": bid, "class": CLASS})

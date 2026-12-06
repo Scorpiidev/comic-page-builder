@@ -96,4 +96,11 @@ def clean_pdf_text(text: str) -> str:
     # The reader drops page numbers itself, and uses them to find the running
     # headers and footers beside them ("Richard Douek" over every "12"), so
     # this only evens out line endings.
-    return text.replace("\r\n", "\n")
+    text = text.replace("\r\n", "\n")
+    # pdfium (the hub's PDF reader) turns a hyphen at the end of a line into
+    # U+FFFE and drops the line break. Inside a word ("pint-sized") the
+    # hyphen goes back; anywhere else it was a cut-off line ("What did you-")
+    # followed by the next line ("HUMAN"), so the break goes back too.
+    # Left alone, U+FFFE glued "PAGE 3" onto a balloon, and XML forbids it.
+    text = re.sub("(?<=[a-z])\ufffe(?=[a-z])", "-", text)
+    return text.replace("\ufffe", "-\n")

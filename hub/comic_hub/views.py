@@ -18,9 +18,11 @@ from cpb_core.geometry import PageSize
 from cpb_core.model import Page, PanelStyle
 from cpb_core.paper import PAPER_SIZES
 from cpb_core.project import STATUSES, Project, load_project
+from cpb_core.script import check_page, page_panels, script_page_for
 
 from . import icons, theme
 from .layout_canvas import LayoutCanvas
+from .script_view import script_for_pages
 from .widgets import GroupHeader, PagePreview, UnitSpinBox, page_thumbnail
 
 ADD_TILE = -1  # item data for the "+ Add page" tile
@@ -164,7 +166,9 @@ class PagesView(QWidget):
         self.project: Project | None = None
         self.selected: int | None = None
         self.filter = ""
-        self._thumbs: dict[int, tuple[str, QIcon]] = {}  # page -> (modified, icon), so lists redraw fast
+        # page -> (modified, icon, panel count), so lists redraw fast without rereading every page
+        self._thumbs: dict[int, tuple[str, QIcon, int]] = {}
+        self.script = None   # the linked script, if any, without its stage-note labels
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(0)
         self.scroll = QScrollArea(); self.scroll.setWidgetResizable(True); self.scroll.setFrameShape(QFrame.NoFrame)
         lay.addWidget(self.scroll, 1)
@@ -179,16 +183,40 @@ class PagesView(QWidget):
         self.refresh()
 
     def _icon(self, number: int) -> QIcon:
-        e = self.project.entry(number)
-        cached = self._thumbs.get(number)
-        if cached and cached[0] == e.modified:
-            return cached[1]
+        return self._thumb(number)[1]
+
+    def _thumb(self, number: int) -> tuple[str, QIcon, int]:
+        # Keyed on the file's own timestamp: project.json's "modified" counts in
+        # whole seconds, so pages saved twice in one second (Make balloons right
+        # after Make pages) kept their old thumbnail.
         try:
-            ic = QIcon(page_thumbnail(self.project.load_page(number), 56, os.path.dirname(self.project.page_path(number))))
+            stamp = str(os.stat(self.project.page_path(number)).st_mtime_ns)
+        except OSError:
+            stamp = ""
+        cached = self._thumbs.get(number)
+        if cached and cached[0] == stamp:
+            return cached
+        try:
+            page = self.project.load_page(number)
+            ic = QIcon(page_thumbnail(page, 56, os.path.dirname(self.project.page_path(number))))
+            panels = -1 if page.is_art else page_panels(page)   # -1: a drawn page, nothing to compare
         except (ValueError, OSError):
-            ic = icons.icon("alert", theme.DANGER, 48)
-        self._thumbs[number] = (e.modified, ic)
-        return ic
+            ic, panels = icons.icon("alert", theme.DANGER, 48), -1
+        self._thumbs[number] = (stamp, ic, panels)
+        return self._thumbs[number]
+
+    def _script_page(self, number: int):
+        if self.script is None:
+            return None
+        return script_page_for(self.script, number, int(self.project.script.get("first_page", 1)))
+
+    def _mismatch(self, number: int) -> str:
+        """Why the page and its script page disagree, or ""."""
+        sp = self._script_page(number)
+        panels = self._thumb(number)[2]
+        if sp is None or panels < 0 or not sp.panels or len(sp.panels) == panels:
+            return ""
+        return f"the script has {len(sp.panels)} panel{'s' if len(sp.panels) != 1 else ''}, the page has {panels}"
 
     def refresh(self) -> None:
         body = QWidget(); grid = QVBoxLayout(body); grid.setContentsMargins(16, 6, 16, 16); grid.setSpacing(0)
@@ -200,6 +228,7 @@ class PagesView(QWidget):
             self.scroll.setWidget(body)
             self._details()
             return
+        self.script = script_for_pages(self.project)
         q = self.filter.strip().lower()
         for status in STATUSES:
             entries = [e for e in self.project.pages if e.status == status and
@@ -211,9 +240,16 @@ class PagesView(QWidget):
             lw.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff); lw.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
             lw.setFrameShape(QFrame.NoFrame)
             for e in entries:
-                item = QListWidgetItem(self._icon(e.number), f"page_{e.number:02d}")
+                mismatch = self._mismatch(e.number)
+                # The ⚠ is the board's way to say "check this against the script" without opening it.
+                item = QListWidgetItem(self._icon(e.number), f"page_{e.number:02d}" + ("  ⚠" if mismatch else ""))
                 item.setData(Qt.UserRole, e.number)
-                item.setToolTip(f"page_{e.number:02d} · {theme.STATUS_LABELS[e.status]} · modified {_when(e.modified)}")
+                sp = self._script_page(e.number)
+                scene = f" · script page {sp.number}" + (f": {sp.title}" if sp.title else "") if sp else ""
+                item.setToolTip(f"page_{e.number:02d} · {theme.STATUS_LABELS[e.status]}{scene} · modified {_when(e.modified)}"
+                                + (f"\n⚠ {mismatch.capitalize()}." if mismatch else ""))
+                if mismatch:
+                    item.setForeground(QColor(theme.DANGER))
                 lw.addItem(item)
                 if e.number == self.selected:
                     item.setSelected(True)
@@ -289,16 +325,45 @@ class PagesView(QWidget):
         st.addWidget(combo); self.details_lay.addLayout(st)
         s = page.size
         recipe = page.layout
-        how = {"bsp": f"random, seed {recipe.get('seed')}", "preset": f"preset {recipe.get('name')}",
+        how = {"bsp": f"random, seed {recipe.get('seed')}", "preset": f"preset {recipe.get('name')}", "manual": "hand-cut",
                "grid": "grid", "art": f"drawn, {page.art.px_w} × {page.art.px_h} px" if page.art else "drawn"}.get(
             recipe.get("kind"), "custom")
         balloons = len(page.balloons or ())
-        for k, v in [("Panels" if not page.is_art else "Balloons", str(len(page.cells) if not page.is_art else balloons)),
+        for k, v in [("Panels" if not page.is_art else "Balloons", str(page_panels(page) if not page.is_art else balloons)),
                      ("Layout", how),
                      # Drawn pages get their size from pixels, so it's rarely a round number: one decimal is plenty.
                      ("Size", f"{s.trim_w:.1f} × {s.trim_h:.1f} mm, {s.bleed:g} mm bleed".replace(".0 ", " ").replace(".0 mm", " mm")), ("Modified", _when(e.modified))]:
             c = QVBoxLayout(); c.addWidget(_key(k)); c.addWidget(QLabel(v)); self.details_lay.addLayout(c)
+        self._script_details(e.number, page)
         self.details_lay.addStretch()
+
+    def _script_details(self, number: int, page) -> None:
+        """The page's script page: its title, panel notes on hover, and any disagreement."""
+        if self.script is None:
+            return
+        sp = self._script_page(number)
+        c = QVBoxLayout(); c.addWidget(_key("Script"))
+        if sp is None:
+            c.addWidget(QLabel("no script page"))
+            self.details_lay.addLayout(c)
+            return
+        lines = sum(1 for ln in sp.lines() if ln.kind != "sfx")
+        head = QLabel(f"page {sp.number}" + (f" · {sp.title}" if sp.title else ""))
+        sub = _key(f"{len(sp.panels)} panel{'s' if len(sp.panels) != 1 else ''} · "
+                   f"{lines} line{'s' if lines != 1 else ''} to letter")
+        notes = "\n".join(f"Panel {pn.number}: {pn.description[:160]}" + ("…" if len(pn.description) > 160 else "")
+                          for pn in sp.panels if pn.description)
+        for w in (head, sub):
+            w.setToolTip(notes or "The script has no panel descriptions for this page.")
+            c.addWidget(w)
+        problems = check_page(sp, page)
+        if problems:
+            warn = QLabel("⚠ " + problems[0].capitalize())
+            warn.setStyleSheet(f"color: {theme.DANGER};")
+            warn.setToolTip("Make balloons puts each line in its panel by number: recut the page in the Page builder, "
+                            "or the extra lines share the last panel.")
+            c.addWidget(warn)
+        self.details_lay.addLayout(c)
 
     def _set_status(self, number: int, status: str) -> None:
         self.project.set_status(number, status)
