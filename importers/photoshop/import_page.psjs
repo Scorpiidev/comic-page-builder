@@ -902,7 +902,43 @@ async function main() {
       throw e;
     }
   }, { commandName: "Import comic page" });
-  await app.showAlert(message);
+  await tell(message);
+}
+
+// app.showAlert always draws a red error icon on Windows, even for good news,
+// so results go in a small dialog of our own. UXP scripts can show HTML
+// dialogs; if this Photoshop can't, fall back to the plain alert.
+async function tell(message, title = "Comic Page Builder") {
+  try {
+    const dlg = document.createElement("dialog");
+    const form = document.createElement("form");
+    form.style.width = "380px";
+    const head = document.createElement("sp-heading");
+    head.textContent = title;
+    form.appendChild(head);
+    for (const line of String(message).split("\n")) {
+      const p = document.createElement("sp-body");
+      p.textContent = line || "\u00a0";
+      form.appendChild(p);
+    }
+    const ok = document.createElement("sp-button");
+    ok.setAttribute("variant", "cta");
+    ok.textContent = "OK";
+    ok.style.alignSelf = "flex-end";
+    ok.addEventListener("click", () => dlg.close("ok"));
+    const row = document.createElement("footer");
+    row.appendChild(ok);
+    form.appendChild(row);
+    dlg.appendChild(form);
+    document.body.appendChild(dlg);
+    try {
+      await dlg.uxpShowModal({ title, resize: "none" });
+    } finally {
+      dlg.remove();
+    }
+  } catch (e) {
+    await app.showAlert(message);
+  }
 }
 
 // The await matters: Photoshop ends a script as soon as its top-level code
