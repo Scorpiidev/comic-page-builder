@@ -47,7 +47,11 @@ PYTHONPATH=core:hub python -m comic_hub              # macOS / Linux
   right-to-left numbering). The preview sits on neutral grey with the bleed
   tinted. **Save page** writes `pages/NNN/page_NN.svg` and keeps anything other
   apps added to it; if a panel was reshaped elsewhere, it asks first.
-- Script and Exports are placeholders for now.
+- **Exports** writes ticked pages as PNG (one per page, dpi stored in the file)
+  or PDF (one file, or one per page), trimmed or with bleed. Drawn pages come
+  out lettered: art, panels and balloons, drawn the way the Balloons screen
+  draws them. PDFs keep panels and balloons vector, with balloon text as
+  outlines, and get exact page boxes plus a TrimBox for print shops.
 
 ## Lettering (M4)
 
@@ -110,6 +114,7 @@ comic_hub/
     balloons_view.py  the Balloons screen: canvas with body/tail handles, inspector
     art_import.py   Import drawn pages dialog; pdf_art.py renders PDF pages (pypdfium2)
     views.py        All projects, Pages, Page builder, placeholders
+    export.py       draws lettered pages into PNG / PDF; exports_view.py is the screen
     lettering_view.py  Lettering: font list, preview, size advisor, calibration dialog
     calibration_pdf.py draws the calibration sheet to a real-size PDF
     dialogs.py      project wizard / settings, add page, batch, layout options

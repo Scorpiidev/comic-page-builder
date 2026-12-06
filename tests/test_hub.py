@@ -588,3 +588,40 @@ def test_script_screen_reads_links_and_makes_balloons(window, app, tmp_path):
     # The link survives reopening the screen.
     window.go("pages"); window.go("script")
     assert v.script is not None and v.path.endswith("my script.txt")
+
+
+# ---------- exports ----------
+def test_export_pngs_at_print_size(window):
+    from PySide6.QtGui import QImage
+    window.go("exports")
+    v = window.exports_view
+    v._tick(lambda e: e.number in (1, 3))
+    v.fmt.setCurrentIndex(v.fmt.findData("png"))
+    v.dpi.setValue(72)
+    files = v.export()
+    assert [os.path.basename(f) for f in files] == ["page_01.png", "page_03.png"]
+    img = QImage(files[0])
+    assert (img.width(), img.height()) == (round(168 / 25.4 * 72), round(260 / 25.4 * 72))  # the trim, not the canvas
+    assert round(img.dotsPerMeterX() * 0.0254) == 72  # opens at print size elsewhere
+
+
+def test_export_one_pdf_with_exact_boxes(window):
+    pdfium = pytest.importorskip("pypdfium2")
+    window.go("exports")
+    v = window.exports_view
+    v._tick(lambda e: True)
+    v.fmt.setCurrentIndex(v.fmt.findData("pdf"))
+    v.area.setCurrentIndex(v.area.findData("bleed"))
+    v.name.setText('Chapter: 1?')  # characters Windows won't take in a file name
+    (path,) = v.export()
+    assert os.path.basename(path) == "Chapter 1.pdf"
+    pdf = pdfium.PdfDocument(path)
+    try:
+        assert len(pdf) == 4
+        pt = 72 / 25.4
+        box = pdf[0].get_mediabox()
+        assert box[2] - box[0] == pytest.approx(174 * pt, abs=0.01)  # Qt alone gives 173.9 mm
+        trim = pdf[0].get_trimbox()
+        assert trim[2] - trim[0] == pytest.approx(168 * pt, abs=0.01)
+    finally:
+        pdf.close()

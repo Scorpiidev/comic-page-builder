@@ -305,8 +305,10 @@ cpb-paper      white canvas rect, so the file previews correctly anywhere
   4. **Balloons:** see §10. Works on generated and imported pages.
   5. **Lettering:** font list with cap heights, size advisor, calibration
      sheet (§9).
-  6. **Export / send to app:** writes the files and tells you which
-     importer script to run.
+  6. **Exports** (built 2026-12-06): ticked pages as PNG or PDF, trim or
+     bleed, lettered (art + panels + balloons, no guides). PDFs keep vectors,
+     put balloon text in as outlines (see §9, point 6) and carry a TrimBox.
+     Pages painted in Photoshop or Illustrator are exported from those apps.
 
 ---
 

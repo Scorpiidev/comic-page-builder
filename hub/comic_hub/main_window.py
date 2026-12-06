@@ -16,6 +16,7 @@ from . import icons, theme
 from .dialogs import AddPageDialog, BatchDialog, LayoutOptionsDialog, ProjectDialog
 from .art_import import ImportArtDialog
 from .balloons_view import KIND_LABELS, BalloonsView
+from .exports_view import ExportsView
 from .lettering_view import CalibrationDialog, FontLibrary, LetteringView
 from .script_view import ScriptView
 from .views import BuilderView, PagesView, PlaceholderView, ProjectsView
@@ -31,9 +32,7 @@ NAV = [  # (group, [(view, label, icon)])
                   ("balloons", "Balloons", "balloon"), ("lettering", "Lettering", "type")]),
     ("Project", [("settings", "Project settings…", "gear"), ("script", "Script", "folder"), ("exports", "Exports", "send")]),
 ]
-SOON = {
-    "exports": ("Exports", "For now, run the importers in Photoshop and Illustrator (see importers/README.md). Sending from the hub comes later."),
-}
+SOON: dict[str, tuple[str, str]] = {}  # screens still to come: key -> (title, text for a placeholder)
 
 
 class MainWindow(QMainWindow):
@@ -100,8 +99,12 @@ class MainWindow(QMainWindow):
         self.script_view = ScriptView()
         self.script_view.status_changed.connect(self._update_title)
         self.script_view.applied.connect(self._script_applied)
+        self.exports_view = ExportsView()
+        self.exports_view.status_changed.connect(self._update_title)
+        self.exports_view.exported.connect(self._exported)
         self.views = {"projects": self.projects_view, "pages": self.pages_view, "builder": self.builder,
-                      "balloons": self.balloons_view, "lettering": self.lettering, "script": self.script_view}
+                      "balloons": self.balloons_view, "lettering": self.lettering, "script": self.script_view,
+                      "exports": self.exports_view}
         for key, (title, text) in SOON.items():
             self.views[key] = PlaceholderView(title, text)
         for w in self.views.values():
@@ -196,7 +199,7 @@ class MainWindow(QMainWindow):
             self.nav.setCurrentItem(it)
 
     def go(self, view: str, record: bool = True) -> None:
-        if view in ("pages", "builder", "balloons", "lettering", "script") and not self.project:
+        if view in ("pages", "builder", "balloons", "lettering", "script", "exports") and not self.project:
             view = "projects"
         if view in ("builder", "balloons") and self.selected is None:
             self.toast("No page selected", "Pick a page in Pages first, or add one.")
@@ -239,6 +242,8 @@ class MainWindow(QMainWindow):
             self.lettering.set_project(self.project)
         elif view == "script":
             self.script_view.set_project(self.project)
+        elif view == "exports":
+            self.exports_view.set_project(self.project, self.selected)
         self.stack.setCurrentWidget(self.views[view])
         self.back_btn.setEnabled(bool(self.back_stack)); self.fwd_btn.setEnabled(bool(self.fwd_stack))
         self._sync_nav()
@@ -346,7 +351,10 @@ class MainWindow(QMainWindow):
             "pages": [("plus", "Add page…", self.add_page, True), ("stack", "Batch generate…", self.batch, True),
                       ("open", "Import drawn pages…", self.import_art, False), None,
                       ("builder", "Open in builder", lambda: self.go("builder"), False),
-                      ("balloon", "Balloons", lambda: self.go("balloons"), False)],
+                      ("balloon", "Balloons", lambda: self.go("balloons"), False),
+                      ("send", "Export", lambda: self.go("exports"), False)],
+            "exports": [("send", "Export", self.exports_view.export, True),
+                        ("open", "Open exports folder", self.exports_view.open_folder, False)],
             "builder": [("sliders", "Layout options…", self.layout_options, False), ("dice", "Roll layout", self.roll, False),
                         ("check", "Save page", self.save_page, True)],
             "balloons": [("balloon", "Add balloon", None, True), ("trash", "Delete balloon", self.delete_balloon, False),
@@ -420,6 +428,10 @@ class MainWindow(QMainWindow):
             crumbs += [name, "Script"]
             status = self.script_view.status_text()
             title = f"Script · {name}"
+        elif self.view == "exports" and self.project:
+            crumbs += [name, "Exports"]
+            status = self.exports_view.status_text()
+            title = f"Exports · {name}"
         else:
             crumbs += [name, self.view.capitalize()]
             title = f"{self.view.capitalize()} · {name}"
@@ -569,6 +581,11 @@ class MainWindow(QMainWindow):
         self._update_title()
         self.toast("Saved", f"page_{d.number:02d}.svg saved with {len(d.cells)} panels.")
         return True
+
+    # ---------- exports ----------
+    def _exported(self, files: list) -> None:
+        n = len(files)
+        self.toast("Exported", f"{n} file{'s' if n != 1 else ''} in {os.path.dirname(files[0])}." if files else "Nothing written.")
 
     # ---------- script ----------
     def _script_applied(self, report) -> None:

@@ -191,10 +191,14 @@ Photoshop, Illustrator and Krita. The plan and every decision live in
     before the script, "NO DIALOGUE". About 200 of 255 read cleanly; the rest
     are plots, proposals, OCR junk or colon-less all-caps dialogue. Old .doc
     and DRM'd .epub aren't readable: save as .docx/.txt/.pdf.
-  - Lettering drawn pages in the hub already works (D7); what's missing is
-    exporting a lettered page (art + balloons) without PS/AI.
+  - Lettering drawn pages in the hub already works (D7).
+  - **Exports screen done 2026-12-06** (local session, `hub/comic_hub/export.py`):
+    PNG / one PDF / a PDF per page, trim or bleed, drawn with the Balloons
+    screen's own painting code. PDF text is outlines. Qt rounds PDF pages to
+    whole points (168 mm became 167.9), so pypdfium2 rewrites the boxes and
+    adds a TrimBox.
   - Next: Ivón tries the Script screen on a real script of hers; then M4's
-    test print and M6 (Krita), or a lettered-page export.
+    test print (Ivón has no printer right now) and M6 (Krita).
 
 The previous work was done in a cloud session that can't reach this PC's
 apps. That's why you're here.
